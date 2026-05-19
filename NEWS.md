@@ -1,4 +1,4 @@
-# tok (development version)
+# tok 0.2.3
 
 - Lowered minimum supported rust version (MSRV) from 1.91 to 1.77.2, 
   at request of CRAN (#29).
