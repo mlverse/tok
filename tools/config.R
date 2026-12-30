@@ -107,6 +107,25 @@ if (.Platform[["OS.type"]] != "windows" && Sys.info()[["sysname"]] == "Darwin") 
 # read in the Makevars.in file checking
 is_windows <- .Platform[["OS.type"]] == "windows"
 
+# Rust 1.101 uses native thread-local storage on Windows. GNU ld before
+# 2.44 (including Rtools45) mislinks it, causing R to crash on first use.
+.win_link_flags <- ""
+if (is_windows && R.version$arch == "x86_64" &&
+    utils::compareVersion(current_rust_version, "1.101.0") >= 0) {
+  driver <- system2(file.path(R.home("bin"), "Rcmd.exe"),
+                    c("config", "SHLIB_LD"), stdout = TRUE)
+  linker <- system(paste(driver, "-Wl,--version"), intern = TRUE, ignore.stderr = TRUE)[[1]]
+  if (startsWith(linker, "GNU ld ") && utils::compareVersion(extract_semver(linker), "2.44") < 0) {
+    libdir <- system2("rustc", c("--print", "target-libdir"), stdout = TRUE)
+    lld <- file.path(dirname(libdir), "bin", "gcc-ld")
+    if (!file.exists(file.path(lld, "ld.lld.exe"))) {
+      stop("Rust 1.101 or later needs GNU ld 2.44 or later, or the LLD bundled with Rust.")
+    }
+    message("Using Rust's LLD instead of ", linker, ".")
+    .win_link_flags <- sprintf('-fuse-ld=lld "-B%s"', lld)
+  }
+}
+
 # if windows we replace in the Makevars.win.in
 mv_fp <- ifelse(
   is_windows,
@@ -136,6 +155,7 @@ new_txt <- gsub("@CRAN_FLAGS@", .cran_flags, mv_txt) |>
   gsub("@CLEAN_TARGET@", .clean_targets, x = _) |>
   gsub("@LIBDIR@", .libdir, x = _) |>
   gsub("@TARGET@", .target, x = _) |>
+  gsub("@WIN_LINK_FLAGS@", .win_link_flags, x = _, fixed = TRUE) |>
   gsub("@PANIC_EXPORTS@", .panic_exports, x = _) |>
   gsub("@MACOSX_DEPLOYMENT_TARGET_EXPORT@", .macosx_deployment_target_export, x = _)
 
