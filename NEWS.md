@@ -1,5 +1,8 @@
 # tok (development version)
 
+- Fixed installation with Rust 1.77.2. The tok 0.2.3 source package on CRAN
+  declared this minimum but bundled crates that required newer Rust compilers.
+
 # tok 0.2.3
 
 - Lowered minimum supported rust version (MSRV) from 1.91 to 1.77.2, 
